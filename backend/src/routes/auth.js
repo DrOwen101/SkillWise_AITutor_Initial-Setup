@@ -1,25 +1,26 @@
-// TODO: Implement authentication routes
+// backend/src/routes/auth.js
 const express = require('express');
 const router = express.Router();
-const authController = require('../controllers/authController');
-const validation = require('../middleware/validation');
 
-// TODO: Add POST /login route
-router.post('/login', validation.loginValidation, authController.login);
+// import controller functions
+const {
+  register,
+  login,
+  refreshToken,
+  logout,
+} = require('../controllers/authController');
 
-// TODO: Add POST /register route
-router.post('/register', validation.registerValidation, authController.register);
+// POST /api/auth/register
+router.post('/register', register);
 
-// TODO: Add POST /logout route
-router.post('/logout', authController.logout);
+// POST /api/auth/login
+router.post('/login', login);
 
-// TODO: Add POST /refresh route
-router.post('/refresh', authController.refreshToken);
+// POST /api/auth/refresh
+router.post('/refresh', refreshToken);
 
-// TODO: Add POST /forgot-password route
-// router.post('/forgot-password', authController.forgotPassword);
-
-// TODO: Add POST /reset-password route
-// router.post('/reset-password', authController.resetPassword);
+// POST /api/auth/logout
+router.post('/logout', logout);
 
 module.exports = router;
+
