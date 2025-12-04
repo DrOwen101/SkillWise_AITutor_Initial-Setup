@@ -1,6 +1,6 @@
 /**
  * API Routes Index - Mounts all API endpoints under /api/*
- * 
+ *
  * Route Structure:
  * - /api/auth/*          - Authentication endpoints (login, register, logout, refresh)
  * - /api/users/*         - User management (profile, settings, statistics)
@@ -27,6 +27,7 @@ const submissionRoutes = require('./submissions');
 const aiRoutes = require('./ai');
 const reviewRoutes = require('./reviews');
 const leaderboardRoutes = require('./leaderboard');
+const testRoutes = require('./test'); // Test routes for Sentry (Story 3.8)
 
 // API Documentation endpoint
 router.get('/', (req, res) => {
@@ -44,10 +45,10 @@ router.get('/', (req, res) => {
       ai: '/api/ai - AI-powered features',
       reviews: '/api/reviews - Peer review system',
       leaderboard: '/api/leaderboard - Rankings and achievements',
-      health: '/api/health - Health check'
+      health: '/api/health - Health check',
     },
     documentation: '/api/docs',
-    timestamp: new Date().toISOString()
+    timestamp: new Date().toISOString(),
   });
 });
 
@@ -62,6 +63,11 @@ router.use('/ai', aiRoutes);
 router.use('/reviews', reviewRoutes);
 router.use('/leaderboard', leaderboardRoutes);
 
+// Mount test routes only in non-production environments (Story 3.8)
+if (process.env.NODE_ENV !== 'production') {
+  router.use('/test', testRoutes);
+}
+
 // API Health check endpoint
 router.get('/health', (req, res) => {
   res.json({
@@ -74,10 +80,10 @@ router.get('/health', (req, res) => {
     routes: {
       total: router.stack.length,
       mounted: [
-        'auth', 'users', 'goals', 'challenges', 
-        'progress', 'submissions', 'ai', 'reviews', 'leaderboard'
-      ]
-    }
+        'auth', 'users', 'goals', 'challenges',
+        'progress', 'submissions', 'ai', 'reviews', 'leaderboard',
+      ],
+    },
   });
 });
 

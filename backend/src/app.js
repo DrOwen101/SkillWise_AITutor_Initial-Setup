@@ -1,10 +1,14 @@
-// TODO: Main Express application setup with middleware and routing
+// Main Express application setup with middleware and routing
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const pino = require('pino');
 const pinoHttp = require('pino-http');
+const cookieParser = require('cookie-parser');
+
+// Import Sentry (Story 3.8)
+const sentry = require('./config/sentry');
 
 // Import middleware
 const errorHandler = require('./middleware/errorHandler');
@@ -15,6 +19,10 @@ const routes = require('./routes/index');
 // Create Express app
 const app = express();
 
+// Sentry request handler (must be first middleware) - Story 3.8
+app.use(sentry.requestHandler());
+app.use(sentry.tracingHandler());
+
 // Create logger
 const logger = pino({
   name: 'skillwise-api',
@@ -24,9 +32,9 @@ const logger = pino({
     options: {
       colorize: true,
       translateTime: 'SYS:standard',
-      ignore: 'pid,hostname'
-    }
-  }
+      ignore: 'pid,hostname',
+    },
+  },
 });
 
 // Add request logging middleware
@@ -39,13 +47,13 @@ app.use(pinoHttp({
       url: req.url,
       headers: {
         'user-agent': req.headers['user-agent'],
-        'content-type': req.headers['content-type']
-      }
+        'content-type': req.headers['content-type'],
+      },
     }),
     res: (res) => ({
-      statusCode: res.statusCode
-    })
-  }
+      statusCode: res.statusCode,
+    }),
+  },
 }));
 
 // Security middleware
@@ -53,10 +61,10 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false,
   contentSecurityPolicy: {
     directives: {
-      defaultSrc: ["'self'"],
-      styleSrc: ["'self'", "'unsafe-inline'"],
-      scriptSrc: ["'self'"],
-      imgSrc: ["'self'", "data:", "https:"],
+      defaultSrc: ['\'self\''],
+      styleSrc: ['\'self\'', '\'unsafe-inline\''],
+      scriptSrc: ['\'self\''],
+      imgSrc: ['\'self\'', 'data:', 'https:'],
     },
   },
 }));
@@ -66,7 +74,7 @@ app.use(cors({
   origin: process.env.CORS_ORIGIN || 'http://localhost:3000',
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
 }));
 
 // Rate limiting
@@ -75,7 +83,7 @@ const limiter = rateLimit({
   max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100, // limit each IP to 100 requests per windowMs
   message: {
     error: 'Too many requests from this IP, please try again later.',
-    retryAfter: Math.ceil((parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 900000) / 1000)
+    retryAfter: Math.ceil((parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 900000) / 1000),
   },
   standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
   legacyHeaders: false, // Disable the `X-RateLimit-*` headers
@@ -83,15 +91,18 @@ const limiter = rateLimit({
 
 app.use(limiter);
 
+// Cookie parsing middleware
+app.use(cookieParser());
+
 // Body parsing middleware
-app.use(express.json({ 
+app.use(express.json({
   limit: '10mb',
-  strict: true
+  strict: true,
 }));
 
-app.use(express.urlencoded({ 
+app.use(express.urlencoded({
   extended: true,
-  limit: '10mb'
+  limit: '10mb',
 }));
 
 // Health check endpoint
@@ -101,7 +112,7 @@ app.get('/healthz', (req, res) => {
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
     environment: process.env.NODE_ENV || 'development',
-    version: process.env.npm_package_version || '1.0.0'
+    version: process.env.npm_package_version || '1.0.0',
   });
 });
 
@@ -113,9 +124,12 @@ app.use('*', (req, res) => {
   res.status(404).json({
     error: 'Not Found',
     message: `Route ${req.method} ${req.originalUrl} not found`,
-    timestamp: new Date().toISOString()
+    timestamp: new Date().toISOString(),
   });
 });
+
+// Sentry error handler (must be before other error handlers) - Story 3.8
+app.use(sentry.errorHandler());
 
 // Global error handler (must be last)
 app.use(errorHandler);
